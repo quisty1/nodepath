@@ -2,7 +2,7 @@ import type { ProjectFiles } from './runtime';
 export const compilerConfig=JSON.stringify({compilerOptions:{module:'commonjs',target:'ES2022',outDir:'dist',experimentalDecorators:true,emitDecoratorMetadata:true,esModuleInterop:true,strict:true,skipLibCheck:true},include:['src/**/*.ts']},null,2);
 export async function runtimeBase():Promise<ProjectFiles>{
   const paths=['package.json','package-lock.json'];
-  const values=await Promise.all(paths.map(async p=>{const r=await fetch('/runtime/'+p);if(!r.ok)throw new Error('Не удалось загрузить '+p);return r.text();}));
+  const values=await Promise.all(paths.map(async p=>{const r=await fetch('/runtime/'+p,{cache:'no-store'});if(!r.ok)throw new Error('Не удалось загрузить '+p);return r.text();}));
   return {...Object.fromEntries(paths.map((p,i)=>[p,values[i]])),'tsconfig.json':compilerConfig};
 }
 export const smokeSource=`import 'reflect-metadata';

@@ -1,1 +1,26 @@
-{"name":"nodepath-practice","version":"1.0.0","private":true,"scripts":{"build":"tsc","start":"node dist/main.js","test:mission":"tsc && node --test checks/mission.cjs"},"dependencies":{"@nestjs/common":"11.1.6","@nestjs/core":"11.1.6","@nestjs/platform-express":"11.1.6","@nestjs/testing":"11.1.6","@electric-sql/pglite":"0.3.10","reflect-metadata":"0.2.2","rxjs":"7.8.2","class-validator":"0.14.2","class-transformer":"0.5.1","supertest":"7.1.4","typescript":"5.9.3","@types/node":"22.19.19","@types/supertest":"6.0.3"}}
+{
+  "name": "nodepath-practice",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "test:mission": "tsc && node --test checks/mission.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.1.6",
+    "@nestjs/core": "11.1.6",
+    "@nestjs/platform-express": "11.1.6",
+    "@nestjs/testing": "11.1.6",
+    "@electric-sql/pglite": "0.3.10",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "class-validator": "0.14.2",
+    "class-transformer": "0.5.1",
+    "supertest": "7.1.4",
+    "typescript": "5.9.3",
+    "@types/node": "22.19.19",
+    "@types/supertest": "6.0.3",
+    "@noble/hashes": "1.8.0"
+  }
+}

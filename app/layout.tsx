@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+
+export const viewport: Viewport={width:'device-width',initialScale:1,viewportFit:'cover',themeColor:[{media:'(prefers-color-scheme: light)',color:'#f8f9fa'},{media:'(prefers-color-scheme: dark)',color:'#171b19'}]};
 
 export const metadata: Metadata = {
   title: "Nodepath — от фронтэнда к бэкэнду",

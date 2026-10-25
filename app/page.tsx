@@ -1,3 +1,2 @@
-'use client';
-import {useState} from 'react';
-export default function Home(){const [log,setLog]=useState(''),[busy,setBusy]=useState(false),[ok,setOk]=useState(false);return <main style={{maxWidth:850,margin:'8vh auto',padding:24,fontFamily:'system-ui'}}><h1>Nodepath</h1><p>Проверка учебной среды Node.js, NestJS и PostgreSQL</p><button disabled={busy} onClick={async()=>{setBusy(true);setOk(false);setLog('');try{const [{runFiles},{smokeFiles}]=await Promise.all([import('@/features/practice/runtime'),import('@/features/practice/bootstrap')]);const r=await runFiles(await smokeFiles(),'smoke',s=>setLog(v=>v+s));setOk(r.exitCode===0&&r.output.includes('NODEPATH_SMOKE_OK'));}catch(e){setLog(v=>v+'\n'+String(e));}finally{setBusy(false);}}}>{busy?'Проверяем…':'Проверить среду'}</button>{ok?<p role="status">Среда работает: NestJS, SQL, транзакции и HTTP.</p>:null}<pre style={{whiteSpace:'pre-wrap',fontSize:13,marginTop:24}}>{log}</pre></main>}
+import App from '@/components/app';
+export default function Home(){return <App/>;}
