@@ -27,3 +27,16 @@ test('a review attempt settles once and an error keeps the next review tomorrow'
  d=reviewDecision(attempt,true);attempt=d.state;p=applyReviewDecision(p,'e1',d.action,today);assert.equal(p.reviews.e1.due,'2026-10-26');assert.equal(p.reviews.e1.stage,0);
  const before=JSON.stringify(p);d=reviewDecision(attempt,true);p=applyReviewDecision(p,'e1',d.action,today);assert.equal(JSON.stringify(p),before);
 });
+test('legacy backups retain completion, XP, reviews and code drafts after question expansion',async()=>{
+ const {lessons,lessonIds,exerciseIds}=await import('../features/course/content');
+ const oldAnswers=['runtime-loop:0','runtime-loop:1','runtime-loop:2'];
+ let p=completeLesson(freshProgress('UTC'),'runtime-loop',today);p={...p,answers:{'runtime-loop':oldAnswers},reviews:{'runtime-loop:1':{stage:1,due:'2026-10-28'}}};
+ const original={schemaVersion:1,progress:p,drafts:{'exercise-runtime-concurrency:2':{files:{'src/exercise.ts':'export const saved = 42;'},updatedAt:1}}};
+ const restored=parseBackup(JSON.stringify(original),lessonIds,exerciseIds);
+ assert.deepEqual(restored,original);assert.equal(totalXp(restored.progress),10);
+ const again=completeLesson(restored.progress,'runtime-loop','2026-10-28');assert.equal(totalXp(again),10);assert.equal(again.activity['2026-10-28'],undefined);
+ const newId=lessons[0].exercises.find(e=>!oldAnswers.includes(e.id))?.id;
+ assert.ok(newId,'expanded lesson must include new questions');
+ const newer={...restored,progress:{...p,answers:{'runtime-loop':[...oldAnswers,newId]},reviews:{...p.reviews,[newId]:{stage:0,due:'2026-10-28'}}}};
+ assert.deepEqual(parseBackup(JSON.stringify(newer),lessonIds,exerciseIds),newer);
+});

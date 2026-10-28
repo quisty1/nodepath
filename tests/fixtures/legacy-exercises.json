@@ -1,0 +1,1166 @@
+[
+  {
+    "kind": "choice",
+    "prompt": "Обработчик async считает большой JSON 800 мс без await. Что происходит с другими запросами?",
+    "options": [
+      "Обрабатываются параллельно в новых потоках",
+      "Ждут освобождения event loop",
+      "Автоматически отправляются в worker pool"
+    ],
+    "answer": 1,
+    "explanation": "Ключевое слово async меняет возвращаемый результат на Promise, но не место выполнения синхронного кода.",
+    "id": "runtime-loop:0"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Как исправить блокирующее чтение файла в обработчике?",
+    "options": [
+      "Добавить await перед readFileSync",
+      "Завернуть readFileSync в Promise.resolve",
+      "Использовать readFile из node:fs/promises"
+    ],
+    "answer": 2,
+    "explanation": "Аргумент Promise.resolve вычисляется синхронно. Нужен действительно асинхронный API.",
+    "snippet": "const config = await fs.readFileSync('./config.json');",
+    "id": "runtime-loop:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Где выполняется JSON.parse после await readFile?",
+    "options": [
+      "На основном потоке JavaScript",
+      "Всегда в worker pool",
+      "В потоке файловой системы"
+    ],
+    "answer": 0,
+    "explanation": "После завершения I/O продолжение async-функции снова выполняется как JavaScript на event loop.",
+    "id": "runtime-loop:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Какой вывод у примера?",
+    "options": [
+      "A C B D",
+      "A B C D",
+      "A B D C"
+    ],
+    "answer": 1,
+    "explanation": "Сначала завершается синхронный стек, затем Promise microtask, затем таймер.",
+    "id": "runtime-order:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "setTimeout(fn, 100) гарантирует запуск ровно через 100 мс?",
+    "options": [
+      "Да, event loop резервирует время",
+      "Да, если функция async",
+      "Нет, callback может запуститься позже"
+    ],
+    "answer": 2,
+    "explanation": "Если поток занят, callback ждёт, даже когда порог задержки уже прошёл.",
+    "id": "runtime-order:1"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Что опасно в бесконечной цепочке queueMicrotask?",
+    "options": [
+      "Она может не дать event loop перейти к I/O",
+      "Она создаёт отдельный поток для каждой задачи",
+      "Она обязательно завершает процесс"
+    ],
+    "answer": 0,
+    "explanation": "Асинхронная постановка microtask не гарантирует справедливость по отношению к таймерам и I/O.",
+    "id": "runtime-order:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Одна из операций Promise.all упала. Что с остальными?",
+    "options": [
+      "Автоматически отменены",
+      "Продолжаются, если ты не отменил их отдельно",
+      "Откатываются как транзакция"
+    ],
+    "answer": 1,
+    "explanation": "Отклонение агрегирующего Promise не отменяет побочные эффекты запущенных задач.",
+    "id": "runtime-concurrency:0"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Как собрать результаты всех независимых задач, включая ошибки?",
+    "options": [
+      "Promise.race",
+      "Promise.allSettled",
+      "await в try без catch"
+    ],
+    "answer": 1,
+    "explanation": "allSettled возвращает статус fulfilled/rejected для каждого исходного Promise.",
+    "id": "runtime-concurrency:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Реализуй collect: дождись всех задач и верни только успешные значения в исходном порядке.",
+    "starter": "export async function collect(tasks: Promise<number>[]): Promise<number[]> {\n  return []; // TODO\n}",
+    "solution": "export async function collect(tasks: Promise<number>[]): Promise<number[]> {\n  const results = await Promise.allSettled(tasks);\n  return results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []);\n}",
+    "tests": "assert.deepEqual(await subject.collect([Promise.resolve(2),Promise.reject(new Error('x')),Promise.resolve(5)]),[2,5]);assert.deepEqual(await subject.collect([]),[]);assert.deepEqual(await subject.collect([Promise.reject(new Error('x'))]),[]);",
+    "explanation": "allSettled обрабатывает отказы всех переданных Promise; фильтрация сохраняет порядок исходных задач.",
+    "hints": [
+      "Начни с Promise.allSettled(tasks).",
+      "У fulfilled есть value. У rejected — reason."
+    ],
+    "id": "runtime-concurrency:2"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Почему этот catch не ловит reject?",
+    "options": [
+      "В try нет await у save()",
+      "async запрещает try/catch",
+      "Нужно добавить setTimeout"
+    ],
+    "answer": 0,
+    "explanation": "Promise отклонится после выхода из синхронного try. Используй await save() либо return save().catch(...).",
+    "snippet": "try { save(); } catch (error) { log(error); }",
+    "id": "runtime-errors:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Где освобождать соединение, если запрос может упасть?",
+    "options": [
+      "Только после успешного query",
+      "В finally",
+      "В сборщике мусора"
+    ],
+    "answer": 1,
+    "explanation": "Освобождение в finally предотвращает истощение пула при ошибках.",
+    "id": "runtime-errors:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что лучше для важной отправки письма после оплаты?",
+    "options": [
+      "Неожидаемый Promise после HTTP-ответа",
+      "Проглотить ошибку отправки",
+      "Надёжная очередь или outbox с повторной обработкой"
+    ],
+    "answer": 2,
+    "explanation": "Закрытие процесса между оплатой и отправкой не должно терять работу. Outbox связывает бизнес-событие с транзакцией.",
+    "id": "runtime-errors:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что гарантирует интерфейс CreateTaskDto без runtime-валидации?",
+    "options": [
+      "Отклонение лишних JSON-полей",
+      "Проверку типов в коде при компиляции",
+      "Защиту от SQL injection"
+    ],
+    "answer": 1,
+    "explanation": "TypeScript не проверяет сетевые данные во время выполнения.",
+    "id": "http-contract:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что означает идемпотентность DELETE /tasks/7?",
+    "options": [
+      "Все ответы обязаны быть 200",
+      "Сервер не может возвращать 404",
+      "Повторы не создают новых изменений состояния"
+    ],
+    "answer": 2,
+    "explanation": "Первый DELETE может вернуть 204, повторный — 404. Итоговое состояние всё равно одно: ресурса нет.",
+    "id": "http-contract:1"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Успешное создание задачи обычно возвращает…",
+    "options": [
+      "201 и созданный ресурс или его идентификатор",
+      "200 с текстом ошибки",
+      "204 с JSON-телом"
+    ],
+    "answer": 0,
+    "explanation": "201 явно сообщает о создании ресурса. У 204 тела ответа быть не должно.",
+    "id": "http-contract:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Клиент прислал {title:\"x\", ownerId:999}. Как предотвратить mass assignment?",
+    "options": [
+      "Скопировать весь body в ORM",
+      "Проверить только title",
+      "Принимать разрешённые поля DTO, владельца брать из аутентификации"
+    ],
+    "answer": 2,
+    "explanation": "Владелец не должен назначаться по произвольному пользовательскому полю.",
+    "id": "http-validation:0"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Что делает forbidNonWhitelisted вместе с whitelist?",
+    "options": [
+      "Возвращает ошибку на лишние поля",
+      "Преобразует любую строку в boolean",
+      "Проверяет уникальность в базе"
+    ],
+    "answer": 0,
+    "explanation": "whitelist описывает разрешённые поля, forbidNonWhitelisted превращает лишние в ошибку.",
+    "id": "http-validation:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Напиши validTitle: принимается только строка, у которой после trim длина от 1 до 120.",
+    "starter": "export function validTitle(value: unknown): boolean {\n  return true; // TODO\n}",
+    "solution": "export function validTitle(value: unknown): boolean {\n  return typeof value === 'string' && value.trim().length >= 1 && value.trim().length <= 120;\n}",
+    "tests": "assert.equal(subject.validTitle('  API  '),true);for(const x of ['', '   ',null,42,{},'x'.repeat(121)])assert.equal(subject.validTitle(x),false);assert.equal(subject.validTitle('x'.repeat(120)),true);",
+    "explanation": "Проверяй тип до строковых операций и граничные значения. В Nest перенеси те же правила в DTO/pipe.",
+    "hints": [
+      "Сначала typeof value === \"string\".",
+      "Пробелы по краям не должны делать пустой заголовок валидным."
+    ],
+    "id": "http-validation:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Пользователь вошёл, но пытается менять чужую задачу. Обычно это…",
+    "options": [
+      "401",
+      "403 или 404 по политике сокрытия существования",
+      "500"
+    ],
+    "answer": 1,
+    "explanation": "Личность известна, но доступ запрещён. Для чувствительных ресурсов 404 может скрывать сам факт существования.",
+    "id": "http-errors:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Email уже занят при регистрации. Какой статус подходит?",
+    "options": [
+      "409",
+      "503",
+      "204"
+    ],
+    "answer": 0,
+    "explanation": "Это конфликт с состоянием системы, а не авария сервера.",
+    "id": "http-errors:1"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Что нельзя возвращать в публичном ответе на неожиданный сбой?",
+    "options": [
+      "Стабильный код ошибки",
+      "Request ID",
+      "Stack trace с SQL и переменными окружения"
+    ],
+    "answer": 2,
+    "explanation": "Диагностику храни в защищённых логах, а клиенту дай безопасное сообщение и идентификатор запроса.",
+    "id": "http-errors:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему ORDER BY created_at недостаточно для курсора?",
+    "options": [
+      "Даты нельзя индексировать",
+      "У нескольких строк может совпасть дата",
+      "PostgreSQL запрещает сортировку по времени"
+    ],
+    "answer": 1,
+    "explanation": "Добавление уникального id даёт строгий порядок и однозначную границу следующей страницы.",
+    "id": "http-pagination:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Клиент запросил limit=1000000. Что делать?",
+    "options": [
+      "Принять: клиенту виднее",
+      "Загрузить всё, потом обрезать на фронте",
+      "Отклонить или ограничить по задокументированному пределу"
+    ],
+    "answer": 2,
+    "explanation": "Контролируй объём работы до выполнения запроса, а не после получения миллиона строк.",
+    "id": "http-pagination:1"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Что полезнее для списка из миллионов задач с переходом «Дальше»?",
+    "options": [
+      "Курсор по индексируемому стабильному порядку",
+      "Всё больший OFFSET",
+      "Случайная сортировка на каждой странице"
+    ],
+    "answer": 0,
+    "explanation": "Keyset/cursor позволяет продолжать чтение от известного ключа без пропуска всех предыдущих строк.",
+    "id": "http-pagination:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "ReportsModule не видит TasksService. Что проверить?",
+    "options": [
+      "Имя файла должно заканчиваться на .service",
+      "TasksService экспортирован, а TasksModule импортирован",
+      "Добавлен ли @Global ко всем модулям"
+    ],
+    "answer": 1,
+    "explanation": "Nest разрешает зависимости в контексте модуля, а не по наличию import в TypeScript.",
+    "id": "nest-modules:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Зачем избегать повторного объявления StatefulService в providers разных модулей?",
+    "options": [
+      "Nest запрещает любые повторения",
+      "Код не скомпилируется",
+      "Могут появиться независимые экземпляры с разным состоянием"
+    ],
+    "answer": 2,
+    "explanation": "Импорт модуля-поставщика лучше выражает намерение переиспользовать провайдер.",
+    "id": "nest-modules:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Какая граница обычно полезна для модуля?",
+    "options": [
+      "Бизнес-область с явным публичным сервисом",
+      "Каждый метод отдельным модулем",
+      "Все SQL и контроллеры всего приложения вместе"
+    ],
+    "answer": 0,
+    "explanation": "Граница должна помогать владению поведением и зависимостями, а не просто увеличивать число папок.",
+    "id": "nest-modules:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему constructor(repo: TasksRepositoryInterface) сам по себе не задаёт токен?",
+    "options": [
+      "Интерфейс стирается при компиляции",
+      "DI не работает с конструкторами",
+      "Нужен setTimeout перед созданием"
+    ],
+    "answer": 0,
+    "explanation": "У интерфейса нет JavaScript-значения. @Inject(TOKEN) задаёт реальный токен контейнера.",
+    "id": "nest-di:0"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Сервис singleton записывает this.userId при каждом запросе. Риск?",
+    "options": [
+      "Никакого: Node однопоточный",
+      "Данные разных запросов могут смешаться между await",
+      "Только лишний рендер"
+    ],
+    "answer": 1,
+    "explanation": "Однопоточность не исключает interleaving асинхронных запросов и общую изменяемую память.",
+    "id": "nest-di:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Как заменить репозиторий тестовой реализацией в DI?",
+    "options": [
+      "Переписать production constructor",
+      "Заменить весь Node.js runtime",
+      "Переопределить провайдер по тому же токену"
+    ],
+    "answer": 2,
+    "explanation": "overrideProvider(TOKEN).useValue(...) меняет зависимость в тестовом контейнере.",
+    "id": "nest-di:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Куда поместить проверку наличия сессии?",
+    "options": [
+      "В guard",
+      "В DTO длины строки",
+      "В форматтер ответа"
+    ],
+    "answer": 0,
+    "explanation": "Guard должен остановить запрос до входа в обработчик, если аутентификация не выполнена.",
+    "id": "nest-lifecycle:0"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Почему этот finally измеряет не длительность запроса?",
+    "options": [
+      "Date.now запрещён в Nest",
+      "next.handle() возвращает Observable, который ещё не завершился",
+      "finally не работает с return"
+    ],
+    "answer": 1,
+    "explanation": "Подпишись на завершение потока через RxJS finalize, чтобы учитывать async-обработку.",
+    "snippet": "try { return next.handle(); } finally { logDuration(); }",
+    "id": "nest-lifecycle:1"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Как обработать id=\"abc\" до вызова сервиса?",
+    "options": [
+      "AuthGuard",
+      "SQL CAST без проверки",
+      "ParseIntPipe в параметре контроллера"
+    ],
+    "answer": 2,
+    "explanation": "Pipe валидирует/преобразует вход и возвращает понятную ошибку ещё на границе API.",
+    "id": "nest-lifecycle:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Кто должен владеть правилом изменения чужой задачи?",
+    "options": [
+      "Только фронтэнд",
+      "Прикладной сервис/политика, используемая всеми входами",
+      "Только Swagger"
+    ],
+    "answer": 1,
+    "explanation": "UI и транспортные guards полезны, но не заменяют правила внутри прикладной операции.",
+    "id": "nest-service:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Когда отдельный репозиторий оправдан?",
+    "options": [
+      "Скрывает повторяющиеся сложные запросы и границу хранилища",
+      "Всегда нужен к каждому полю",
+      "Только ради увеличения количества файлов"
+    ],
+    "answer": 0,
+    "explanation": "Абстракция должна упрощать изменения и тестирование, а не копировать API ORM.",
+    "id": "nest-service:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Реализуй canEdit: допуск есть только у аутентифицированного владельца или администратора.",
+    "starter": "type Actor = { id: number; role: string } | null;\nexport function canEdit(actor: Actor, ownerId: number): boolean {\n  return true; // TODO\n}",
+    "solution": "type Actor = { id: number; role: string } | null;\nexport function canEdit(actor: Actor, ownerId: number): boolean {\n  return actor !== null && (actor.id === ownerId || actor.role === 'admin');\n}",
+    "tests": "assert.equal(subject.canEdit(null,1),false);assert.equal(subject.canEdit({id:1,role:'member'},1),true);assert.equal(subject.canEdit({id:2,role:'member'},1),false);assert.equal(subject.canEdit({id:2,role:'admin'},1),true);",
+    "explanation": "Проверь аутентификацию до доступа к полям actor. Объединение правил OR должно быть внутри проверки actor.",
+    "hints": [
+      "Сначала исключи null.",
+      "Допуск: владелец ИЛИ role === \"admin\"."
+    ],
+    "id": "nest-service:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Два запроса одновременно проверили свободный email. Что гарантирует уникальность?",
+    "options": [
+      "Ещё один SELECT перед INSERT",
+      "UNIQUE-ограничение базы",
+      "Задержка 100 мс"
+    ],
+    "answer": 1,
+    "explanation": "Оба SELECT могут увидеть отсутствие строки. UNIQUE проверяется самой базой при записи.",
+    "id": "db-model:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что стоит хранить как timestamptz?",
+    "options": [
+      "Часовой пояс офиса без даты",
+      "Только строку UTC+4",
+      "Момент создания задачи"
+    ],
+    "answer": 2,
+    "explanation": "timestamptz хранит момент времени; отображение зависит от часового пояса. Локальное время расписания — другая модель.",
+    "id": "db-model:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что делает FOREIGN KEY?",
+    "options": [
+      "Проверяет допустимость ссылки на связанную строку",
+      "Автоматически авторизует пользователя",
+      "Заменяет все индексы"
+    ],
+    "answer": 0,
+    "explanation": "Внешний ключ защищает ссылочную целостность, но не права доступа и не все задачи производительности.",
+    "id": "db-model:2"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Как исправить небезопасный запрос?",
+    "options": [
+      "Экранировать только пробелы",
+      "Убрать кавычки вокруг email",
+      "Использовать WHERE email=$1 и отдельный массив параметров"
+    ],
+    "answer": 2,
+    "explanation": "Параметр передаёт значение как данные, а не как часть синтаксиса SQL.",
+    "snippet": "db.query(\"SELECT * FROM users WHERE email='\" + email + \"'\")",
+    "id": "db-sql:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Можно ли передать имя сортируемой колонки как $1 в ORDER BY?",
+    "options": [
+      "Да, это всегда имя колонки",
+      "Нет, идентификаторы выбирают из allowlist",
+      "Да, если тип параметра string"
+    ],
+    "answer": 1,
+    "explanation": "Placeholder обозначает значение выражения. Колонки и SQL-направления выбирай из безопасного фиксированного набора.",
+    "id": "db-sql:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Список 100 задач вызывает 101 SQL-запрос. Что проверить первым?",
+    "options": [
+      "Паттерн N+1 и возможность JOIN/пакетного запроса",
+      "Цвет SQL-редактора",
+      "Количество HTTP-заголовков"
+    ],
+    "answer": 0,
+    "explanation": "Замерь запросы: проблема часто в доступе к связям в цикле, а не в скорости одного SELECT.",
+    "id": "db-sql:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему не стоит индексировать каждую колонку?",
+    "options": [
+      "Индексы увеличивают стоимость записи и хранения",
+      "PostgreSQL разрешает только один индекс",
+      "Индексы удаляют дубликаты данных"
+    ],
+    "answer": 0,
+    "explanation": "Каждый INSERT/UPDATE/DELETE должен поддерживать соответствующие индексы.",
+    "id": "db-index:0"
+  },
+  {
+    "kind": "bug",
+    "prompt": "EXPLAIN ANALYZE DELETE FROM tasks…",
+    "options": [
+      "Только показывает гипотетический план",
+      "Выполняет удаление и измеряет его",
+      "Всегда автоматически откатывает"
+    ],
+    "answer": 1,
+    "explanation": "Это реальное выполнение. Для безопасного исследования используй тестовые данные или явную транзакцию с ROLLBACK.",
+    "id": "db-index:1"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Какой индекс подходит для owner_id и сортировки created_at,id?",
+    "options": [
+      "Только title",
+      "Случайный hash по id",
+      "Составной (owner_id, created_at DESC, id DESC)"
+    ],
+    "answer": 2,
+    "explanation": "Равенство по ведущей колонке и последующий порядок соответствуют способу чтения списка.",
+    "id": "db-index:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему SELECT остатка → проверка в JS → UPDATE опасны?",
+    "options": [
+      "SELECT всегда блокирует таблицу",
+      "Другой запрос может изменить остаток между чтением и записью",
+      "JavaScript не умеет сравнивать числа"
+    ],
+    "answer": 1,
+    "explanation": "Возникает time-of-check/time-of-use гонка. Условный UPDATE или блокировка делают решение согласованным.",
+    "id": "db-transactions:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Где выполнять второй запрос внутри db.transaction(tx=>…)?",
+    "options": [
+      "Через tx",
+      "Через произвольное соединение общего пула",
+      "После COMMIT"
+    ],
+    "answer": 0,
+    "explanation": "Нужен тот же транзакционный контекст, иначе атомарность не покрывает второй запрос.",
+    "id": "db-transactions:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Напиши changed: верни true, только если SQL UPDATE RETURNING вернул хотя бы одну строку.",
+    "starter": "export function changed(result: { rows: unknown[] }): boolean {\n  return false; // TODO\n}",
+    "solution": "export function changed(result: { rows: unknown[] }): boolean {\n  return result.rows.length > 0;\n}",
+    "tests": "assert.equal(subject.changed({rows:[]}),false);assert.equal(subject.changed({rows:[{available:0}]}),true);assert.equal(subject.changed({rows:[{},{}]}),true);",
+    "explanation": "При условном UPDATE отсутствие возвращённых строк означает, что условие не выполнилось. Нулевой остаток — корректное значение, не ошибка.",
+    "hints": [
+      "Проверь число строк, а не truthiness первого поля.",
+      "Возвращённый available=0 всё ещё означает успешную запись."
+    ],
+    "id": "db-transactions:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему SHA-256(password) недостаточен?",
+    "options": [
+      "Хеш можно расшифровать штатной функцией",
+      "Он слишком быстрый и удобен для массового перебора",
+      "Он требует хранения исходного пароля"
+    ],
+    "answer": 1,
+    "explanation": "Парольные алгоритмы специально увеличивают стоимость перебора; соль исключает повторное использование готовых таблиц.",
+    "id": "auth-passwords:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что можно хранить рядом с password hash?",
+    "options": [
+      "Исходный пароль",
+      "Рабочий access token всех пользователей",
+      "Соль и параметры алгоритма"
+    ],
+    "answer": 2,
+    "explanation": "Соль не должна быть секретной. Секретом остаётся пароль; дополнительные pepper-ключи хранят отдельно.",
+    "id": "auth-passwords:1"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Какая проблема у отсутствующего JWT_SECRET с дефолтом \"secret\"?",
+    "options": [
+      "Сервис запускается с предсказуемым ключом",
+      "Только неудобный Swagger",
+      "Это безопасно, если не печатать ключ"
+    ],
+    "answer": 0,
+    "explanation": "Обязательный секрет лучше проверять при старте и отказываться запускаться без него.",
+    "id": "auth-passwords:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Можно ли положить секретную информацию в обычный подписанный JWT?",
+    "options": [
+      "Да: подпись шифрует содержимое",
+      "Нет: payload обычно можно прочитать без ключа",
+      "Да, если токен начинается с eyJ"
+    ],
+    "answer": 1,
+    "explanation": "Подпись защищает целостность и подлинность, а не конфиденциальность payload.",
+    "id": "auth-sessions:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Logout удалил cookie, но серверная сессия осталась активной. Что не так?",
+    "options": [
+      "Ничего: браузер уже забыл токен",
+      "Cookie нужно переименовать",
+      "Украденный токен всё ещё может использоваться"
+    ],
+    "answer": 2,
+    "explanation": "Инвалидируй сессию на сервере; удаление локальной копии не отзывает остальные.",
+    "id": "auth-sessions:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Реализуй isActive: сессия действительна только при expiresAt > now и revoked=false.",
+    "starter": "export function isActive(session: { expiresAt: number; revoked: boolean }, now: number): boolean {\n  return true; // TODO\n}",
+    "solution": "export function isActive(session: { expiresAt: number; revoked: boolean }, now: number): boolean {\n  return !session.revoked && session.expiresAt > now;\n}",
+    "tests": "assert.equal(subject.isActive({expiresAt:101,revoked:false},100),true);assert.equal(subject.isActive({expiresAt:100,revoked:false},100),false);assert.equal(subject.isActive({expiresAt:99,revoked:false},100),false);assert.equal(subject.isActive({expiresAt:999,revoked:true},100),false);",
+    "explanation": "Граница истечения включительна: в момент expiresAt сессия уже недействительна. Сервер проверяет и отзыв, и время.",
+    "hints": [
+      "Проверь revoked независимо от срока.",
+      "На границе expiresAt === now ответ false."
+    ],
+    "id": "auth-sessions:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "GET /tasks/42 требует логин. Этого достаточно?",
+    "options": [
+      "Да: вошедшие пользователи доверенные",
+      "Да: ID сложно угадать",
+      "Нет: нужен доступ этого пользователя к задаче 42"
+    ],
+    "answer": 2,
+    "explanation": "UUID тоже не заменяет авторизацию: идентификаторы могут утечь в ссылках, логах или списках.",
+    "id": "auth-ownership:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Откуда брать ownerId при создании личной задачи?",
+    "options": [
+      "Из проверенного actor",
+      "Из произвольного поля body",
+      "Из Referer"
+    ],
+    "answer": 0,
+    "explanation": "Пользователь не должен назначать себе чужую идентичность передачей JSON-поля.",
+    "id": "auth-ownership:1"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Какой тест особенно важен для PATCH /tasks/:id?",
+    "options": [
+      "Только happy path владельца",
+      "Попытка изменения пользователем B задачи пользователя A",
+      "Только проверка JSON-сериализации"
+    ],
+    "answer": 1,
+    "explanation": "Позитивный тест не обнаружит отсутствие проверки владельца.",
+    "id": "auth-ownership:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "API разрешает CORS только своему фронту. Может ли curl вызвать API?",
+    "options": [
+      "Нет, браузер запретит",
+      "Да, CORS не ограничивает curl",
+      "Только с JavaScript"
+    ],
+    "answer": 1,
+    "explanation": "Сервер обязан проверять идентичность и права любого клиента.",
+    "id": "auth-boundaries:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему in-memory rate limit недостаточен при трёх репликах?",
+    "options": [
+      "У каждой реплики собственный счётчик",
+      "Redis не умеет числа",
+      "Реплики всегда разделяют память"
+    ],
+    "answer": 0,
+    "explanation": "Балансировка может распределить попытки по независимым лимитам. Нужен согласованный общий механизм.",
+    "id": "auth-boundaries:1"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Можно ли брать IP из первого X-Forwarded-For без настройки доверия?",
+    "options": [
+      "Да, этот заголовок защищает TLS",
+      "Да, его может добавить только прокси",
+      "Нет, клиент может подделать заголовок"
+    ],
+    "answer": 2,
+    "explanation": "Доверяй только известной цепочке прокси; иначе лимиты и аудит основаны на поддельной идентичности.",
+    "id": "auth-boundaries:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Как проверить, что UNIQUE email действительно работает?",
+    "options": [
+      "Замокать repository.create и вернуть ошибку",
+      "Только проверить текст SQL",
+      "Выполнить конфликтующие INSERT в совместимой базе"
+    ],
+    "answer": 2,
+    "explanation": "Тест должен пересечь границу, свойство которой он доказывает.",
+    "id": "test-levels:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Где быстро проверить чистую функцию прав доступа?",
+    "options": [
+      "В unit-тесте с таблицей случаев",
+      "Только через браузер",
+      "Только в production"
+    ],
+    "answer": 0,
+    "explanation": "Чистая функция не требует запуска всего приложения. Отдельный E2E докажет, что API реально её применяет.",
+    "id": "test-levels:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Тест с mockResolvedValue проверяет…",
+    "options": [
+      "Реальную сетевую доступность",
+      "Логику вокруг заданного результата, но не реальную зависимость",
+      "Корректность индексов PostgreSQL"
+    ],
+    "answer": 1,
+    "explanation": "Мок задаёт предположение о границе. Интеграционные тесты должны отдельно проверить это предположение.",
+    "id": "test-levels:2"
+  },
+  {
+    "kind": "bug",
+    "prompt": "В production пустой title даёт 400, а в тесте — 201. Причина?",
+    "options": [
+      "Supertest всегда возвращает 201",
+      "В тестовый app не добавили production ValidationPipe",
+      "TypeScript работает только в браузере"
+    ],
+    "answer": 1,
+    "explanation": "Создание TestingModule не исполняет main.ts. Общие настройки приложения нужно подключить явно.",
+    "id": "test-http:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему app.close() важен?",
+    "options": [
+      "Чтобы удалить код теста",
+      "Чтобы уменьшить число assertions",
+      "Чтобы закрыть соединения и lifecycle-ресурсы"
+    ],
+    "answer": 2,
+    "explanation": "Открытые ресурсы могут подвешивать тесты и расходовать соединения между запусками.",
+    "id": "test-http:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что проверить кроме статуса 201 у созданной задачи?",
+    "options": [
+      "Схему ответа и сохранённые данные",
+      "Только имя контроллера",
+      "Только порядок import"
+    ],
+    "answer": 0,
+    "explanation": "Одинаковый статус не гарантирует правильность содержимого и побочных эффектов.",
+    "id": "test-http:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что ещё проверить после запрета изменения чужой задачи?",
+    "options": [
+      "Что запись осталась прежней",
+      "Что метод мока вызван ровно один раз",
+      "Только длину stack trace"
+    ],
+    "answer": 0,
+    "explanation": "Правильный статус не исключает ошибочную запись до проверки доступа.",
+    "id": "test-failures:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Как тестировать истечение сессии?",
+    "options": [
+      "Дождаться 30 минут в каждом тесте",
+      "Передать управляемое время или использовать mock timers",
+      "Отключить проверку срока в тестах"
+    ],
+    "answer": 1,
+    "explanation": "Управляемое время делает тесты быстрыми и позволяет точно проверить граничный момент.",
+    "id": "test-failures:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Реализуй assertStatus: брось Error при несовпадении actual и expected, иначе заверши без ошибки.",
+    "starter": "export function assertStatus(actual: number, expected: number): void {\n  // TODO\n}",
+    "solution": "export function assertStatus(actual: number, expected: number): void {\n  if (actual !== expected) throw new Error('Expected ' + expected + ', got ' + actual);\n}",
+    "tests": "assert.doesNotThrow(()=>subject.assertStatus(201,201));assert.throws(()=>subject.assertStatus(200,201));assert.throws(()=>subject.assertStatus(500,200));assert.doesNotThrow(()=>subject.assertStatus(0,0));",
+    "explanation": "Проверка должна реально бросать исключение, иначе Node test runner сочтёт неверный результат успехом.",
+    "hints": [
+      "Сравни actual !== expected.",
+      "Создание new Error без throw не провалит тест."
+    ],
+    "id": "test-failures:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что не доказывает тест на Map вместо PostgreSQL?",
+    "options": [
+      "Чистое правило выбора владельца",
+      "Сериализацию простого объекта",
+      "SQL, транзакции и ограничения реальной базы"
+    ],
+    "answer": 2,
+    "explanation": "У Map другая семантика. Для свойств базы нужны интеграционные проверки.",
+    "id": "test-doubles:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Как сделать проверку retry без реального платёжного запроса?",
+    "options": [
+      "Контролируемый клиент: первый вызов падает, следующий успешен",
+      "Отключить обработку ошибок",
+      "Проверять только имя функции"
+    ],
+    "answer": 0,
+    "explanation": "Так можно доказать число попыток и итоговый результат, не создавая настоящие платежи.",
+    "id": "test-doubles:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему Date.now внутри каждого сервиса усложняет тесты?",
+    "options": [
+      "Время в Node всегда неверное",
+      "Сложнее воспроизводить дедлайны и граничные моменты",
+      "Нельзя использовать числа в TypeScript"
+    ],
+    "answer": 1,
+    "explanation": "Передаваемый clock или изолированный источник времени делает поведение управляемым.",
+    "id": "test-doubles:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "fetch получил HTTP 503. Что произойдёт с Promise?",
+    "options": [
+      "Он автоматически отклонится",
+      "Он вернёт Response; нужно проверить response.ok/status",
+      "Он будет ждать успешного ответа бесконечно"
+    ],
+    "answer": 1,
+    "explanation": "fetch различает сетевой сбой и HTTP-ответ с ошибочным статусом.",
+    "id": "reliability-timeouts:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Promise.race([save(), timeout()]) гарантирует отмену save()?",
+    "options": [
+      "Да",
+      "Только если timeout быстрее 100 мс",
+      "Нет, нужен поддерживаемый механизм отмены"
+    ],
+    "answer": 2,
+    "explanation": "Операция может завершиться позже и создать побочный эффект, даже если вызывающий код уже получил timeout.",
+    "id": "reliability-timeouts:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Реализуй remaining: остаток бюджета deadline-now, но не меньше нуля.",
+    "starter": "export function remaining(deadline: number, now: number): number {\n  return deadline; // TODO\n}",
+    "solution": "export function remaining(deadline: number, now: number): number {\n  return Math.max(0, deadline - now);\n}",
+    "tests": "assert.equal(subject.remaining(1000,700),300);assert.equal(subject.remaining(1000,1000),0);assert.equal(subject.remaining(1000,1001),0);",
+    "explanation": "Каждой следующей операции передают оставшийся бюджет, а не новый полный timeout.",
+    "hints": [
+      "Вычти now из deadline.",
+      "Истёкший дедлайн должен давать 0."
+    ],
+    "id": "reliability-timeouts:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "После timeout POST /charge клиент не знает исход. Что нужно?",
+    "options": [
+      "Повторять с новым ключом каждый раз",
+      "Повторять с тем же idempotency key по контракту",
+      "Считать платёж гарантированно неуспешным"
+    ],
+    "answer": 1,
+    "explanation": "Timeout не доказывает отсутствие побочного эффекта. Один ключ связывает попытки одной операции.",
+    "id": "reliability-retries:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Для чего jitter?",
+    "options": [
+      "Убирает авторизацию",
+      "Гарантирует успех",
+      "Разводит повторы разных клиентов по времени"
+    ],
+    "answer": 2,
+    "explanation": "Без случайного разброса множество клиентов могут повторить запрос одновременно и снова перегрузить сервис.",
+    "id": "reliability-retries:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Какой ответ обычно не стоит автоматически повторять?",
+    "options": [
+      "400 из-за невалидного входа",
+      "Временный сетевой сбой чтения",
+      "503 при разрешённых безопасных повторах"
+    ],
+    "answer": 0,
+    "explanation": "Повтор тех же невалидных данных не исправит ошибку клиента.",
+    "id": "reliability-retries:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Повтор ключа с другим title должен…",
+    "options": [
+      "Молча вернуть старую задачу",
+      "Создать новую задачу",
+      "Вернуть конфликт по контракту"
+    ],
+    "answer": 2,
+    "explanation": "Одинаковый ключ означает ту же операцию, а несовпадающий fingerprint выявляет ошибочный повтор.",
+    "id": "reliability-idempotency:0"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Почему check-then-insert в Map вокруг await недостаточен?",
+    "options": [
+      "Два запроса могут оба пройти проверку до записи ключа",
+      "Map всегда удаляет ключи",
+      "await блокирует все запросы навсегда"
+    ],
+    "answer": 0,
+    "explanation": "Нужна атомарная резервация и согласованность с бизнес-записью, а не две отдельные проверки.",
+    "id": "reliability-idempotency:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Какая область ключа безопаснее для разных пользователей?",
+    "options": [
+      "Один глобальный ключ без владельца",
+      "Пользователь + тип операции + ключ",
+      "Только текст title"
+    ],
+    "answer": 1,
+    "explanation": "Изолируй ключи разных субъектов и операций, чтобы не смешивать результаты.",
+    "id": "reliability-idempotency:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему global.currentRequestId опасен?",
+    "options": [
+      "Node.js не поддерживает глобальные значения",
+      "Запросы чередуются между await и перезаписывают общий контекст",
+      "UUID нельзя логировать"
+    ],
+    "answer": 1,
+    "explanation": "Используй явную передачу контекста или AsyncLocalStorage вместо общего изменяемого поля.",
+    "id": "reliability-observability:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что помогает увидеть редкие очень медленные ответы?",
+    "options": [
+      "Только средняя задержка",
+      "Только число строк кода",
+      "Распределение latency и p95/p99"
+    ],
+    "answer": 2,
+    "explanation": "Среднее может скрывать хвост задержек, который ощущают отдельные пользователи.",
+    "id": "reliability-observability:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Какое поле обычно не подходит как label метрики?",
+    "options": [
+      "Уникальный userId",
+      "Метод HTTP",
+      "Группа статусов ответа"
+    ],
+    "answer": 0,
+    "explanation": "Высокая кардинальность создаёт много временных рядов и расходует ресурсы системы метрик.",
+    "id": "reliability-observability:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Чем readiness отличается от liveness?",
+    "options": [
+      "Это два названия одной проверки",
+      "Готовность принимать трафик отличается от факта жизни процесса",
+      "Readiness всегда проверяет только CPU"
+    ],
+    "answer": 1,
+    "explanation": "Экземпляр может быть жив, но временно не готов принимать запросы из-за критической зависимости.",
+    "id": "prod-config:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Какой тип у process.env.PORT?",
+    "options": [
+      "number",
+      "boolean",
+      "string или undefined"
+    ],
+    "answer": 2,
+    "explanation": "Преобразование и проверка диапазона — задача приложения.",
+    "id": "prod-config:1"
+  },
+  {
+    "kind": "code",
+    "prompt": "Реализуй parsePort: по умолчанию 3000, иначе только целое число от 1 до 65535; неверный ввод бросает Error.",
+    "starter": "export function parsePort(value?: string): number {\n  return 3000; // TODO\n}",
+    "solution": "export function parsePort(value?: string): number {\n  if (value === undefined) return 3000;\n  if (!/^\\d+$/.test(value)) throw new Error('Invalid PORT');\n  const n = Number(value);\n  if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error('Invalid PORT');\n  return n;\n}",
+    "tests": "assert.equal(subject.parsePort(),3000);assert.equal(subject.parsePort('8080'),8080);assert.equal(subject.parsePort('1'),1);assert.equal(subject.parsePort('65535'),65535);for(const x of ['','0','65536','abc','3.5','-1'])assert.throws(()=>subject.parsePort(x));",
+    "explanation": "Значение по умолчанию применяй к отсутствию параметра; явно неверная конфигурация должна остановить запуск.",
+    "hints": [
+      "Отдельно обработай undefined.",
+      "Проверь формат строки, целочисленность и обе границы."
+    ],
+    "id": "prod-config:2"
+  },
+  {
+    "kind": "bug",
+    "prompt": "Почему process.exit(0) прямо в SIGTERM-handler опасен?",
+    "options": [
+      "Обрывает активные запросы и cleanup",
+      "Возвращает неверный цвет лога",
+      "Отключает TypeScript"
+    ],
+    "answer": 0,
+    "explanation": "Дай серверу и зависимостям завершиться, но ограничь общее время процедуры.",
+    "id": "prod-shutdown:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что означает SIGKILL для cleanup JavaScript?",
+    "options": [
+      "Есть гарантированные 30 секунд",
+      "Сигнал нельзя перехватить для cleanup",
+      "Nest всегда успевает выполнить finally"
+    ],
+    "answer": 1,
+    "explanation": "SIGKILL принудительно останавливает процесс; полагаться на завершение хуков нельзя.",
+    "id": "prod-shutdown:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Что ещё нужно кроме app.enableShutdownHooks()?",
+    "options": [
+      "Ничего: платформа не имеет значения",
+      "Только увеличить число реплик",
+      "Настроить отвод трафика, cleanup зависимостей и дедлайн"
+    ],
+    "answer": 2,
+    "explanation": "Хуки — только часть процедуры завершения экземпляра.",
+    "id": "prod-shutdown:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Зачем TypeScript-компилятор часто оставляют в build-stage?",
+    "options": [
+      "Node не умеет читать JS",
+      "Он нужен для сборки, но не для запуска скомпилированного JS",
+      "Чтобы скрыть исходные пароли"
+    ],
+    "answer": 1,
+    "explanation": "Разделение уменьшает финальный образ и набор установленных инструментов.",
+    "id": "prod-docker:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Почему секрет нельзя записывать через ENV в Dockerfile?",
+    "options": [
+      "ENV не поддерживает строки",
+      "Секрет автоматически зашифруется",
+      "Он может остаться в образе и метаданных сборки"
+    ],
+    "answer": 2,
+    "explanation": "Секреты передают через поддерживаемые механизмы платформы во время выполнения или защищённые build secrets.",
+    "id": "prod-docker:1"
+  },
+  {
+    "kind": "fill",
+    "prompt": "Какая CMD удобнее для передачи сигналов Node?",
+    "options": [
+      "CMD [\"node\", \"dist/main.js\"]",
+      "CMD sleep infinity",
+      "CMD echo running"
+    ],
+    "answer": 0,
+    "explanation": "Exec-form запускает нужный процесс непосредственно; это помогает корректно обрабатывать завершение.",
+    "id": "prod-docker:2"
+  },
+  {
+    "kind": "choice",
+    "prompt": "API медленный. Какой первый шаг полезнее?",
+    "options": [
+      "Добавить Redis повсюду",
+      "Сразу переписать на микросервисы",
+      "Измерить, где тратится время и какой хвост задержек"
+    ],
+    "answer": 2,
+    "explanation": "Без измерений оптимизация может ускорить несущественную часть и усложнить систему.",
+    "id": "prod-interview:0"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Когда стоит добавить очередь?",
+    "options": [
+      "Есть независимая долгая работа, нужны надёжное выполнение и управление нагрузкой",
+      "Для любой функции с await",
+      "Чтобы не писать try/catch"
+    ],
+    "answer": 0,
+    "explanation": "Очередь добавляет свои требования к повторной обработке, идемпотентности и наблюдаемости.",
+    "id": "prod-interview:1"
+  },
+  {
+    "kind": "choice",
+    "prompt": "Как усилить ответ «я добавлю индекс»?",
+    "options": [
+      "Назвать ещё десять технологий",
+      "Показать запрос, подходящий индекс и сравнение плана на реальных данных",
+      "Пообещать ускорение в 100 раз без измерений"
+    ],
+    "answer": 1,
+    "explanation": "Обоснование и измерение делают решение проверяемым.",
+    "id": "prod-interview:2"
+  }
+]
