@@ -1,0 +1,21 @@
+package-lock.json
+  s_df26f1e1dd54c3::t_beecd7d7445dc6 6946,6964,9388,9439,10605,12744
+package.json
+  s_df26f1e1dd54c3::t_0a76e377605e5c 21-26,28,35,49,67,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "563e2ab6c741e998837a63db17c165161ad2b7f6",
+  "prompts": {},
+  "sessions": {
+    "s_df26f1e1dd54c3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b802-2264-7043-9913-c31f273d4b1d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Брагин Ярослав <bragin.yaroslav@zoloto585.ru>"
+    }
+  }
+}
