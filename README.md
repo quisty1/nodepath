@@ -6,8 +6,6 @@
 
 A Russian-language Node.js, TypeScript and NestJS course for experienced frontend developers. It combines 32 lessons, 320 quick theory questions, eight coding exercises and four cumulative projects that run inside the browser.
 
-![Learning path and lesson progress](docs/preview.png)
-
 ### Run locally
 
 Use Node.js 22.13.0 or later:
